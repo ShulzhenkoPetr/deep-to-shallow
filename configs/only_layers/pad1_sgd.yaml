@@ -1,0 +1,26 @@
+
+exp_name: 'padding1-sg-128bs-sch50-mae-AccScores-default-two-layers'
+
+data: '/home/pshulzhenko/prim2024_depth_compression/fusing_layers/data/'
+checkpoint_path: '/home/pshulzhenko/prim2024_depth_compression/padding_1_on_second_layer/EASIER_CIFAR-10_ResNet-18_iteration1'
+is_with_padding: 1
+is_end2end_model: False
+
+layer_nbr: 2
+block_nbr: 1
+student_padding: 2
+
+seed: 42
+num_train_batches: 200
+batch_size: 128
+input_size: 16
+workers: 12
+
+optimizer_name: 'SGD'
+momentum: 0.9
+weight_decay: 1e-4
+lr: 1e-1
+sch_step: 50
+sch_gamma: 0.1
+nbr_warmup_batches: 3
+num_epochs: 300

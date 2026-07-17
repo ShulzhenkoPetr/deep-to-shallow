@@ -1,0 +1,32 @@
+
+study_name: 'end2end-pad1-wTemp-wReLU-wBN-max-correspondance-sgd-kdCE-gtCE'
+prune: True
+mode: 'max'
+nbr_trials: 150
+monitor_metric: 'val/avg_correspondace_Acc'
+num_epochs: 150
+
+data: '/home/pshulzhenko/prim2024_depth_compression/fusing_layers/data/'
+checkpoint_path: '/home/pshulzhenko/prim2024_depth_compression/padding_1_on_second_layer/EASIER_CIFAR-10_ResNet-18_iteration1'
+is_with_padding: 1
+is_end2end_model: True
+is_with_bn2_in_student: True
+
+layer_nbr: 2
+block_nbr: 1
+student_padding: 2
+
+seed: 42
+num_train_batches: 200
+batch_size: 128
+input_size: 16
+workers: 16
+distributed: False
+
+criterion_name: 'CompoundTemperatureCE'
+# metric_names: ['avg_CE', 'avg_GT_CE', 'avg_GT_Acc', 'avg_correspondace_Acc']
+metric_names: ['avg_correspondace_Acc']
+
+optimizer_name: 'SGD'
+nbr_warmup_batches: 15
+

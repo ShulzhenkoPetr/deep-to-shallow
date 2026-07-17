@@ -1,0 +1,50 @@
+project_name: "prim2024-KD"
+exp_name: "i${iter}_avgPool_l${layer_nbr}_b${block_nbr}_${dataset_name}-seed${seed}-pad${is_with_padding}-kern${kernel_size}-am${am_loss_w}-gt${gt_ce_w}-kd${kd_ce_w}"
+
+data: '/home/pshulzhenko/prim2024_depth_compression/fusing_layers/data/'
+dataset_name: 'CIFAR'
+
+model_name: 'ResNet'
+checkpoint_path: '/home/pshulzhenko/prim2024_depth_compression/padding_1_on_second_layer/EASIER_CIFAR-10_ResNet-18_iteration1'
+iter: '1'
+is_with_padding: 1
+is_end2end_model: True
+is_with_bn2_in_student: False
+is_depthseparableconv: False
+test_each_nbr_epochs: 50
+
+layer_nbr: 2
+block_nbr: 1
+student_padding: 1
+kernel_size: 3
+add_relu: True
+
+seed: 42
+num_train_batches: 200
+batch_size: 128
+input_size: 16
+workers: 12
+distributed: False
+
+criterion_name: 'AMapTempLoss'
+is_with_AMap_loss: True
+temp_loss_w: 1.0
+am_loss_w: 0
+kd_ce_w: 1.23
+gt_ce_w: 0.
+T: 10
+metric_names: ['avg_CE', 'avg_GT_CE', 'avg_GT_Acc', 'avg_correspondace_Acc', 'avg_L1_AMap_difference']
+
+optimizer_name: 'SGD'
+momentum: 0.9
+weight_decay: 0.000655691235414359
+lr: 0.010007635279795897
+sch_step: 100
+sch_gamma: 0.1
+nbr_warmup_batches: 15
+num_epochs: 200
+
+monitor_metric: 'val/avg_GT_Acc'
+saving_path: '/home/pshulzhenko/prim2024_depth_compression/fusing_layers/checkpoints/end2end'
+k_ckpts: 3
+ckpt_mode: 'max'

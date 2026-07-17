@@ -1,0 +1,49 @@
+project_name: "prim2024-KD-vgg"
+exp_name: "${model_name}-i${iter}-${identity_i}-${dataset_name}-seed${seed}-pad${is_with_padding}-kern${kernel_size}-am${am_loss_w}-gt${gt_ce_w}-kd${kd_ce_w}"
+
+data: '/home/pshulzhenko/prim2024_depth_compression/fusing_layers/data/'
+dataset_name: 'CIFAR'
+
+model_name: 'VGG'
+checkpoint_path: '/home/pshulzhenko/prim2024_depth_compression/models_checkpoints/VGG16bn/CIFAR-10_VGG16/EASIER_CIFAR-10_VGG16_iteration2'
+iter: '2'
+is_with_padding: 1
+is_end2end_model: True
+is_with_bn2_in_student: False
+is_depthseparableconv: False
+test_each_nbr_epochs: 50
+
+identity_i: 2
+student_padding: 1
+kernel_size: 3
+add_relu: True
+
+seed: 42
+num_train_batches: 200
+batch_size: 128
+input_size: 16
+workers: 12
+distributed: False
+
+criterion_name: 'CompoundTemperatureCE'
+is_with_AMap_loss: False
+temp_loss_w: 1.0
+am_loss_w: None
+kd_ce_w: 1.23
+gt_ce_w: 0.225
+T: 10
+metric_names: ['avg_CE', 'avg_GT_CE', 'avg_GT_Acc', 'avg_correspondace_Acc',]
+
+optimizer_name: 'SGD'
+momentum: 0.9
+weight_decay: 0.000655691235414359
+lr: 0.010007635279795897
+sch_step: 100
+sch_gamma: 0.1
+nbr_warmup_batches: 15
+num_epochs: 151
+
+monitor_metric: 'val/avg_GT_Acc'
+saving_path: '/home/pshulzhenko/prim2024_depth_compression/fusing_layers/checkpoints/end2end'
+k_ckpts: 3
+ckpt_mode: 'max'
