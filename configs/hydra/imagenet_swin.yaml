@@ -1,0 +1,54 @@
+project_name: "prim2024-KD-swin"
+exp_name: "${model_name}-l${layer_i}-b${block_i}-${dataset_name}-seed${seed}-gt${w_CE}-kd${w_D}"
+
+# --- data ------------------------------------------------------------------
+data: '${repo_root:}/data/ImageNet'
+dataset_name: 'IMAGENET'
+batch_size: 64
+workers: 12
+pin_memory: True
+
+# --- Reference model -------------------------------------------------------
+model_name: 'SwinT'
+checkpoint_path: '${repo_root:}/checkpoints/EASIER_ImageNet_SwinT'
+
+# --- merged layers (Swin: layer_i/block_i name the transformer block) -------
+# The block's two-layer MLP collapses into one Linear once the activation
+# between the Linears is an identity. This is the fully connected case of
+# subsection 3.2, where merging is exact - so there is no kernel_size or
+# padding to choose.
+layer_i: 1
+block_i: 0
+
+# --- objective (Eq. 4) -----------------------------------------------------
+# Swin blocks are merged without activation-map supervision
+criterion_name: 'CompoundTemperatureCE'
+is_with_AMap_loss: False
+w_A: 0.0
+w_D: 1.97
+w_CE: 0.225
+T: 10
+metric_names: ['avg_CE', 'avg_GT_CE', 'avg_GT_Acc', 'avg_correspondence_Acc']
+
+# --- optimisation ----------------------------------------------------------
+freeze: 'merged'              # 'merged' is the method: only the replacement layers are
+                              # optimized (Algorithm 1, asserted at build time). 'none'
+                              # trains the whole Shrunk model - Figure 3's baselines.
+seed: 42
+deterministic: False
+optimizer_name: 'Adam'
+weight_decay: 0.0001
+lr: 0.0001
+scheduler_name: 'StepLR'
+sch_step: 50
+sch_gamma: 0.1
+nbr_warmup_batches: 300
+num_epochs: 100
+
+# --- logging and checkpointing ---------------------------------------------
+track_flops: False
+test_each_nbr_epochs: 50
+monitor_metric: 'val/avg_GT_Acc'
+saving_path: '${repo_root:}/checkpoints/end2end'
+k_ckpts: 3
+ckpt_mode: 'max'

@@ -1,0 +1,61 @@
+[project]
+name = "deep-to-shallow"
+version = "0.1.0"
+description = "From Deep to Shallow: Unconstrained and Efficient Layer Merging Strategy"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+dependencies = [
+    "torch",
+    "torchvision",
+    "hydra-core",
+    "omegaconf",
+    "optuna",
+    "optuna-dashboard",
+    "scikit-learn",
+    "scipy",
+    "tqdm",
+    "wandb",
+    "pillow",
+    "pyyaml",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=7.0",
+    "ruff>=0.6",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/deep_to_shallow"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# tests import both the package and conftest helpers by name
+pythonpath = ["src", "tests"]
+
+[tool.ruff]
+line-length = 100
+# vendored verbatim from upstream projects (see NOTICE) - reformatting them
+# would make the diff against upstream unreadable, which is the point of
+# keeping them verbatim
+extend-exclude = [
+    "src/deep_to_shallow/cifar10_models",
+    "src/deep_to_shallow/models",
+]
+
+[tool.ruff.lint]
+# F      unused imports and names, undefined names
+# E9     syntax errors and IO errors
+# B      likely bugs (mutable defaults, loop-variable capture, ...)
+# ARG    unused arguments - the signature says it reads something it does not
+# SIM    simplifications that usually mean an intent was written twice
+select = ["F", "E9", "B", "ARG", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+# a test's job is often to call something with arguments it ignores
+"tests/*" = ["ARG"]

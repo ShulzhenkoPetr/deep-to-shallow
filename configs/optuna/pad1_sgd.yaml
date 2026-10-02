@@ -1,32 +1,38 @@
-
-study_name: 'end2end-pad1-wTemp-wReLU-wBN-max-correspondance-sgd-kdCE-gtCE'
+# Search space for the loss weights and learning rate (optuna_optimize.py).
+# The schedule is deliberately fixed while the loss weights are tuned.
+study_name: 'end2end-pad1-wTemp-wReLU-wBN-max-correspondence-sgd-kdCE-gtCE'
 prune: True
 mode: 'max'
 nbr_trials: 150
-monitor_metric: 'val/avg_correspondace_Acc'
+monitor_metric: 'val/avg_correspondence_Acc'
 num_epochs: 150
 
-data: '/home/pshulzhenko/prim2024_depth_compression/fusing_layers/data/'
-checkpoint_path: '/home/pshulzhenko/prim2024_depth_compression/padding_1_on_second_layer/EASIER_CIFAR-10_ResNet-18_iteration1'
-is_with_padding: 1
-is_end2end_model: True
-is_with_bn2_in_student: True
+# --- data ------------------------------------------------------------------
+data: '${repo_root:}/data'
+dataset_name: 'CIFAR'
+batch_size: 128
+workers: 16
+pin_memory: True
 
+# --- Reference model -------------------------------------------------------
+model_name: 'ResNet'
+checkpoint_path: '${repo_root:}/checkpoints/EASIER_CIFAR-10_ResNet-18_iteration1'
+
+# --- merged layers (ResNet: layer_nbr/block_nbr name the blocks) ------------
 layer_nbr: 2
 block_nbr: 1
-student_padding: 2
+kernel_size: 3                # odd; padding is derived as (kernel_size - 1) / 2
+is_with_bn2_in_student: True
+is_depthseparableconv: False
 
+# --- objective (Eq. 4) -----------------------------------------------------
+# objective() always builds an AMapTempLoss criterion - keep this in sync:
+criterion_name: 'AMapTempLoss'
+is_with_AMap_loss: True
+metric_names: ['avg_correspondence_Acc']
+
+# --- optimisation ----------------------------------------------------------
 seed: 42
-num_train_batches: 200
-batch_size: 128
-input_size: 16
-workers: 16
-distributed: False
-
-criterion_name: 'CompoundTemperatureCE'
-# metric_names: ['avg_CE', 'avg_GT_CE', 'avg_GT_Acc', 'avg_correspondace_Acc']
-metric_names: ['avg_correspondace_Acc']
-
+deterministic: False
 optimizer_name: 'SGD'
 nbr_warmup_batches: 15
-

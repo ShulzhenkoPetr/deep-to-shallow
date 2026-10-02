@@ -1,0 +1,63 @@
+project_name: "prim2024-KD-mobilenet"
+exp_name: "${model_name}-${dataset_name}-seed${seed}-DSep-am${w_A}-gt${w_CE}-kd${w_D}"
+
+# --- data ------------------------------------------------------------------
+data: '${repo_root:}/data'
+dataset_name: 'CIFAR'
+batch_size: 128
+workers: 12
+pin_memory: True
+
+# --- Reference model -------------------------------------------------------
+model_name: 'MobileNetv2'
+checkpoint_path: '${repo_root:}/checkpoints/EASIER_CIFAR-10_MobileNetv2'
+
+# --- merged layers (MobileNetv2: identity_i names [block, conv] pairs) ------
+# conv is the first of the two entries being collapsed inside the block's
+# InvertedResidual, so [4, 0] merges features[4].conv[0] with features[4].conv[1].
+# The replacement is always a depthwise separable 3x3 (subsection 4.1) and its
+# stride is read off the block, so kernel_size and is_depthseparableconv do not
+# apply here.
+identity_i: [[4, 0]]
+
+# --- objective (Eq. 4) -----------------------------------------------------
+# The activation-alignment term of Eq. 3 *is* available for MobileNetv2 - the
+# merge preserves each block's output shape, so the Reference and Shrunk maps
+# pair up elementwise. It is off here because the replacement changes more of
+# the block than a ResNet merge does (one depthwise separable convolution
+# stands in for expand -> depthwise -> project), so am_loss_w wants tuning
+# rather than carrying over the 0.1 the ResNet configs use.
+#
+# To turn it on: is_with_AMap_loss: True, criterion_name: 'AMapTempLoss',
+# a non-zero am_loss_w, and add 'avg_L1_AMap_difference' to metric_names.
+criterion_name: 'CompoundTemperatureCE'
+is_with_AMap_loss: False
+w_A: 0.0
+w_D: 1.97
+w_CE: 0.225
+T: 10
+metric_names: ['avg_CE', 'avg_GT_CE', 'avg_GT_Acc', 'avg_correspondence_Acc']
+
+# --- optimisation ----------------------------------------------------------
+freeze: 'merged'              # 'merged' is the method: only the replacement layers are
+                              # optimized (Algorithm 1, asserted at build time). 'none'
+                              # trains the whole Shrunk model - Figure 3's baselines.
+seed: 42
+deterministic: False
+optimizer_name: 'SGD'
+momentum: 0.9
+weight_decay: 6e-4
+lr: 1e-2
+scheduler_name: 'StepLR'
+sch_step: 100
+sch_gamma: 0.1
+nbr_warmup_batches: 15
+num_epochs: 150
+
+# --- logging and checkpointing ---------------------------------------------
+track_flops: False
+test_each_nbr_epochs: 50
+monitor_metric: 'val/avg_GT_Acc'
+saving_path: '${repo_root:}/checkpoints/end2end'
+k_ckpts: 3
+ckpt_mode: 'max'

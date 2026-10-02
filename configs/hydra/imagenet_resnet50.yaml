@@ -1,0 +1,75 @@
+# Table 2, the ResNet-50 row: 2 merged Bottleneck blocks on ImageNet-1k.
+#
+# A Bottleneck is conv1 -> relu -> conv2 -> relu -> conv3, and the class applies
+# one shared `relu` module at all three positions - so a Reference linearized on
+# this block has lost both internal activations at once, and the whole block
+# collapses into a single conv1.in_channels -> conv3.out_channels convolution.
+# shrink/resnet.py reads that off the Reference; nothing here declares it.
+project_name: "prim2024-KD-imagenet"
+exp_name: "i${iter}_l${join:${layer_nbr}}_b${join:${block_nbr}}_${dataset_name}-R50-seed${seed}-kern${kernel_size}-am${w_A}-gt${w_CE}-kd${w_D}"
+
+# --- data ------------------------------------------------------------------
+data: '${repo_root:}/data/ImageNet'
+dataset_name: 'IMAGENET'
+batch_size: 64
+workers: 12
+pin_memory: True
+
+# --- Reference model -------------------------------------------------------
+model_name: 'ResNet'
+checkpoint_path: '${repo_root:}/checkpoints/EASIER_ImageNet_ResNet-50_iteration1'
+iter: '1'
+
+# --- merged layers (ResNet: layer_nbr/block_nbr name the blocks) ------------
+# These must name the blocks your linearization run actually linearized - the
+# build refuses any block whose activations are still live, so a wrong pair here
+# is an error rather than a bad run.
+layer_nbr: [3, 3]
+block_nbr: [1, 2]
+#
+# kernel_size 1, not 3, and deliberately: a Bottleneck is cheap *because* it is
+# narrow in the middle. At layer3 of ResNet-50 the block is
+# 1024 -> 256 -> 256 (3x3) -> 1024, about 1.1M parameters and ~218M MACs per
+# 14x14 map. One 1x1 convolution spanning it is 1024 -> 1024: ~1.05M parameters
+# and ~206M MACs, so three layers become one at slightly lower cost - which is
+# what Table 2's inference-time column reports. The same merge at kernel_size 3
+# would be ~9.4M parameters and ~1.85G MACs: over eight times the block it
+# replaces, which would take the speed-up away rather than produce it.
+# subsection 3.2's max(kA, kC) rule is the shape-preserving default for a
+# BasicBlock; here the width, not the kernel, is what dominates.
+kernel_size: 1
+is_with_bn2_in_student: False
+is_depthseparableconv: False
+downsample_mode: 'pool'
+
+# --- objective (Eq. 4) -----------------------------------------------------
+criterion_name: 'AMapTempLoss'
+is_with_AMap_loss: True
+w_A: 0.14
+amap_distance: 'L1'
+w_D: 1.97
+w_CE: 0.225
+T: 10
+metric_names: ['avg_CE', 'avg_GT_CE', 'avg_GT_Acc', 'avg_correspondence_Acc', 'avg_L1_AMap_difference']
+
+# --- optimisation ----------------------------------------------------------
+freeze: 'merged'
+seed: 42
+deterministic: False
+optimizer_name: 'SGD'
+momentum: 0.9
+weight_decay: 6e-4
+lr: 1e-2
+scheduler_name: 'StepLR'
+sch_step: 100
+sch_gamma: 0.1
+nbr_warmup_batches: 15
+num_epochs: 200
+
+# --- logging and checkpointing ---------------------------------------------
+track_flops: False
+test_each_nbr_epochs: 50
+monitor_metric: 'val/avg_GT_Acc'
+saving_path: '${repo_root:}/checkpoints/end2end'
+k_ckpts: 3
+ckpt_mode: 'max'

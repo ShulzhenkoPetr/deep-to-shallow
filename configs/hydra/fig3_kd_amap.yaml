@@ -1,0 +1,59 @@
+# Figure 3, "KD (L_A + L_D + L_CE)": the full objective of Eq. 4, nothing frozen.
+#
+# The same loss as cifar_resnet.yaml ("Ours"); the only difference is freeze,
+# which is exactly what this curve is there to isolate - what restricting the
+# optimization to the merged layers is worth, holding the objective fixed.
+project_name: "KD-comp"
+exp_name: "fig3-KD-AMap_l${join:${layer_nbr}}_b${join:${block_nbr}}_${dataset_name}-seed${seed}-kern${kernel_size}-am${w_A}-gt${w_CE}-kd${w_D}"
+
+# --- data ------------------------------------------------------------------
+data: '${repo_root:}/data'
+dataset_name: 'CIFAR'
+batch_size: 128
+workers: 12
+pin_memory: True
+
+# --- Reference model -------------------------------------------------------
+model_name: 'ResNet'
+checkpoint_path: '${repo_root:}/checkpoints/EASIER_CIFAR-10_ResNet-18_iteration4'
+iter: '4'
+
+# --- merged layers (ResNet: layer_nbr/block_nbr name the blocks) ------------
+layer_nbr: [2, 3]
+block_nbr: [1, 1]
+kernel_size: 3
+is_with_bn2_in_student: False
+is_depthseparableconv: False
+downsample_mode: 'pool'
+
+# --- objective (Eq. 4) -----------------------------------------------------
+criterion_name: 'AMapTempLoss'
+is_with_AMap_loss: True
+w_A: 0.14
+amap_distance: 'L1'
+w_D: 1.97
+w_CE: 0.225
+T: 10
+metric_names: ['avg_CE', 'avg_GT_CE', 'avg_GT_Acc', 'avg_correspondence_Acc', 'avg_L1_AMap_difference']
+
+# --- optimisation ----------------------------------------------------------
+freeze: 'none'                # the whole Shrunk model trains - this is the baseline
+seed: 42
+deterministic: False
+optimizer_name: 'SGD'
+momentum: 0.9
+weight_decay: 6e-4
+lr: 1e-2
+scheduler_name: 'StepLR'
+sch_step: 100
+sch_gamma: 0.1
+nbr_warmup_batches: 15
+num_epochs: 200
+
+# --- logging and checkpointing ---------------------------------------------
+track_flops: False
+test_each_nbr_epochs: 10
+monitor_metric: 'val/avg_GT_Acc'
+saving_path: '${repo_root:}/checkpoints/end2end'
+k_ckpts: 3
+ckpt_mode: 'max'

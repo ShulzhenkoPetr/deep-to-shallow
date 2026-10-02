@@ -1,0 +1,30 @@
+# The plain fine-tuning baseline (simple_finetune.py): load a checkpoint and
+# fine-tune the whole model on CIFAR-10 with cross-entropy. No merging, no
+# Reference model - this is the "just fine-tune it" comparison point.
+#
+#   uv run python simple_finetune.py
+#   uv run python simple_finetune.py -pc configs/finetune/my_variant.yaml
+project: "simple-finetuning"
+run_name: null                # null -> the start time, so two runs never collide
+
+# --- data ------------------------------------------------------------------
+data: '${repo_root:}/data/CIFAR10'
+workers: 10
+pin_memory: True
+batch_size: 32
+
+# --- model -----------------------------------------------------------------
+# Point this at your own checkpoint: a whole model saved with torch.save(model),
+# as the main entrypoint expects. There is no default that would work.
+checkpoint_path: '${repo_root:}/checkpoints/CHANGE_ME'
+
+# --- optimisation ----------------------------------------------------------
+epochs: 25
+lr: 1e-4
+milestones: [5, 10, 15]
+gamma: 0.1
+
+# --- checkpointing ---------------------------------------------------------
+# Selection is on the validation split; the test set is scored once, at the end.
+saving_path: '${repo_root:}/checkpoints'
+k_ckpts: 1

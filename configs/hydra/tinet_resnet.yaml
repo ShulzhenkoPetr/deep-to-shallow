@@ -1,47 +1,68 @@
+project_name: "prim2024-KD-tinet"
+exp_name: "${dataset_name}-seed${seed}-DSep-kern${kernel_size}-am${w_A}-gt${w_CE}-kd${w_D}"
 
-exp_name: "${dataset_name}-seed${seed}-pad${is_with_padding}-DSep-kern${kernel_size}-am${am_loss_w}-gt${gt_ce_w}-kd${kd_ce_w}"
-
-data: '/home/pshulzhenko/prim2024_depth_compression/fusing_layers/data/tiny-imagenet-200/'
+# --- data ------------------------------------------------------------------
+data: '${repo_root:}/data/tiny-imagenet-200'
 dataset_name: 'TINET'
-checkpoint_path: '/home/pshulzhenko/prim2024_depth_compression/models_checkpoints/Resnet18/Resnet18_TinyInet/it_2_Iden_3'
-is_with_padding: 1
-is_end2end_model: True
-is_with_bn2_in_student: False
-is_depthseparableconv: True
-test_each_nbr_epochs: 50
+batch_size: 128
+workers: 12
+pin_memory: True
 
+# --- Reference model -------------------------------------------------------
+model_name: 'ResNet'
+checkpoint_path: '${repo_root:}/checkpoints/Resnet18_TinyInet_it_2_Iden_3'
+
+# --- merged layers (ResNet: layer_nbr/block_nbr name the blocks) ------------
+# Padding, the trailing ReLU, and whether a closed-form solution exists are all
+# read off the Reference block itself - see shrink/resnet.py.
 layer_nbr: 4
 block_nbr: 1
-student_padding: 1
-kernel_size: 3
-add_relu: False
+kernel_size: 3                # odd; padding is derived as (kernel_size - 1) / 2
+is_with_bn2_in_student: False
+is_depthseparableconv: True
+downsample_mode: 'pool'       # 'pool': the merged conv runs at stride 1 and an adaptive
+                              # average pool reduces afterwards - what every published
+                              # number was produced with. 'stride' folds the block's own
+                              # stride into the merged conv instead (~4x fewer MACs, and
+                              # a different operator). Only read for ResNet, whose merged
+                              # blocks sit on a residual path.
 
-seed: 42
-num_train_batches: 200
-batch_size: 128
-input_size: 16
-workers: 12
-distributed: False
-
+# --- objective (Eq. 4) -----------------------------------------------------
 criterion_name: 'AMapTempLoss'
 is_with_AMap_loss: True
-temp_loss_w: 1.0
-am_loss_w: 0.1
-kd_ce_w: 1.23
-gt_ce_w: 0.225
+w_A: 0.14
+amap_distance: 'L1'           # the distance in Eq. 3. 'L1' is the elementwise mean the
+                              # published runs used and w_A was tuned against; 'L2' is the
+                              # squared L2 norm Eq. 3 is written with. Not interchangeable.
+w_D: 1.97
+# subsection 4.1 reports w_CE = 0.225, "with w_CE = 0.5 for low-accuracy models".
+# The Tiny-ImageNet Reference is the low-accuracy regime of Table 5 (40.92%),
+# where the Reference's guidance is partly wrong and the ground-truth term is
+# what compensates for it - so this config is the w_CE = 0.5 variant.
+w_CE: 0.5
 T: 10
-metric_names: ['avg_CE', 'avg_GT_CE', 'avg_GT_Acc', 'avg_correspondace_Acc', 'avg_L1_AMap_difference']
+metric_names: ['avg_CE', 'avg_GT_CE', 'avg_GT_Acc', 'avg_correspondence_Acc', 'avg_L1_AMap_difference']
 
+# --- optimisation ----------------------------------------------------------
+freeze: 'merged'              # 'merged' is the method: only the replacement layers are
+                              # optimized (Algorithm 1, asserted at build time). 'none'
+                              # trains the whole Shrunk model - Figure 3's baselines.
+seed: 42
+deterministic: False          # True asks cuDNN for reproducible kernels, at a throughput cost
 optimizer_name: 'SGD'
 momentum: 0.9
-weight_decay: 0.000655691235414359
-lr: 0.010007635279795897
+weight_decay: 6e-4
+lr: 1e-2
+scheduler_name: 'StepLR'
 sch_step: 100
 sch_gamma: 0.1
 nbr_warmup_batches: 15
 num_epochs: 150
 
+# --- logging and checkpointing ---------------------------------------------
+track_flops: False
+test_each_nbr_epochs: 50
 monitor_metric: 'val/avg_GT_Acc'
-saving_path: '/home/pshulzhenko/prim2024_depth_compression/fusing_layers/checkpoints/end2end'
+saving_path: '${repo_root:}/checkpoints/end2end'
 k_ckpts: 3
 ckpt_mode: 'max'

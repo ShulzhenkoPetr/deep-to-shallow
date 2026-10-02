@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install (CPU wheels)
+        # the lockfile resolves torch to a CUDA build - several GB of runtime
+        # this suite never touches, and more than a hosted runner has room for
+        run: |
+          uv venv
+          uv pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          uv pip install -e . pytest ruff
+
+      - name: Lint
+        run: uv run ruff check .
+
+      - name: Test
+        env:
+          WANDB_MODE: offline
+        run: uv run pytest -q
